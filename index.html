@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LANDFALL — Amphibious Assault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Saira+Condensed:wght@400;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%230A141E%22/%3E%3Cpath d=%22M4 22h24l-3 4H7z%22 fill=%22%23D8C793%22/%3E%3Ccircle cx=%2222%22 cy=%2210%22 r=%224%22 fill=%22%23E4572E%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="view"></canvas>
+
+  <!-- ===== Title screen ===== -->
+  <section id="title">
+    <div class="title-inner">
+      <div class="eyebrow">AMPHIBIOUS ASSAULT · FIVE-STAGE CAMPAIGN</div>
+      <h1>LANDFALL</h1>
+      <p class="tag">Run the narrows, hold the sky, win the gunnery duel, storm the beach and bring the prisoners home.</p>
+      <div class="stage-strip">
+        <span>01 STRAIT RUN</span><span>02 SKY SHIELD</span><span>03 BROADSIDE</span><span>04 LANDFALL</span><span>05 EXTRACTION</span>
+      </div>
+      <div class="menu-actions">
+        <button id="btnStart" class="btn primary big">Begin Campaign</button>
+        <button id="btnSelect" class="btn ghost">Select Stage</button>
+        <button id="btnHelp" class="btn ghost">How to Play</button>
+      </div>
+      <div class="menu-foot">
+        <div class="seg" id="diffSeg">
+          <button data-d="recruit">Recruit</button><button data-d="regular">Regular</button><button data-d="veteran">Veteran</button>
+        </div>
+        <div class="best">BEST <b id="bestScore">0000000</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== HUD ===== -->
+  <section id="hud" hidden>
+    <div class="hud-tl panel">
+      <div class="stage-tag"><span id="hStage">STAGE 1/5</span><span class="dot">·</span><span id="hCode">—</span></div>
+      <div id="hObj" class="obj"></div>
+      <div class="bar"><i id="hProg"></i></div>
+      <div id="hProgL" class="small"></div>
+    </div>
+    <div class="hud-tc">
+      <div class="score" id="hScore">0000000</div>
+      <div class="sub"><span id="hTour">TOUR 1</span><span id="hLives" class="lives"></span></div>
+    </div>
+    <div class="hud-tr"><canvas id="radar" width="180" height="180"></canvas></div>
+    <div class="hud-bl panel">
+      <div class="hrow"><label id="hHealthL">HULL</label><b id="hHealthV">100%</b></div>
+      <div class="bar health"><i id="hHealth"></i></div>
+      <div id="hMeter" class="meter"><label>—</label><div class="bar thin"><i></i></div></div>
+    </div>
+    <div class="hud-br panel" id="hStats"></div>
+    <div id="marks"></div>
+    <div id="popups"></div>
+    <div id="cross" class="none"><i></i></div>
+    <div id="banner"><b></b><span></span></div>
+    <div id="toast"></div>
+    <div id="warn"></div>
+    <div id="vignette"></div>
+  </section>
+
+  <div class="corner-btns">
+    <button id="pauseBtn" class="chip" title="Pause (Esc)">PAUSE</button>
+    <button id="sndBtn" class="chip" title="Toggle sound (M)">SOUND ON</button>
+  </div>
+
+  <!-- ===== Modal ===== -->
+  <div id="modal" hidden>
+    <div class="dossier" role="dialog" aria-modal="true">
+      <div class="kicker"></div>
+      <h2></h2>
+      <div class="body"></div>
+      <div class="actions"></div>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
