@@ -4,7 +4,9 @@ An original 3D, multi-stage amphibious-assault campaign for the browser, built w
 
 ## Play
 
-Serve the folder with any static web server and open `index.html`:
+**Play online:** https://robertorenz.github.io/landFall/
+
+To run it locally, serve the folder with any static web server and open `index.html`:
 
 ```
 python -m http.server 8000
