@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { Input, Sfx, clamp, pad } from './core.js';
 import { World } from './world.js';
-import { STAGES, Attract } from './stages.js';
+import { Attract } from './stages.js';
+import { CAMPAIGN as STAGES } from './stages2.js';
 
 const $ = id => document.getElementById(id);
 const DIFFS = {
@@ -127,7 +128,7 @@ class Game {
     const cards = STAGES.map((S, i) => `<div class="howcard"><h4>${i + 1} · ${S.meta.code}</h4><ul>${S.meta.controls.map(([k, v]) => `<li><kbd>${k}</kbd><span>${v}</span></li>`).join('')}</ul></div>`).join('');
     this.modal({
       kicker: 'FIELD MANUAL', title: 'How to Play', wide: true,
-      body: `<p class="muted">Five stages make up one campaign. Clear all five to start the next <b>Tour of Duty</b>, where the enemy is faster, harder and there are more of them. You have ${LIVES} lives, and each failed stage costs one. Esc or P pauses, and M toggles sound.</p><div class="howgrid">${cards}</div>`,
+      body: `<p class="muted">Ten stages make up one campaign. Clear all ten to start the next <b>Tour of Duty</b>, where the enemy is faster, harder and there are more of them. You have ${LIVES} lives, and each failed stage costs one. Esc or P pauses, and M toggles sound.</p><div class="howgrid">${cards}</div>`,
       buttons: [{ label: 'Understood', primary: true }]
     });
   }
@@ -208,8 +209,8 @@ class Game {
       this.unlocked = STAGES.length - 1; localStorage.setItem('lf_unlocked', this.unlocked);
       const nb = this.saveBest();
       this.modal({
-        kicker: `TOUR ${this.tour} COMPLETE`, title: 'The Island Is Ours',
-        body: `<p>The prisoners are home and the fortress has fallen. Command has another operation waiting, and the enemy knows you're coming this time.</p>
+        kicker: `TOUR ${this.tour} COMPLETE`, title: 'The War Is Won',
+        body: `<p>The commander has fallen, the prisoners are home and the island is free. Command has another operation waiting, and the enemy knows you're coming this time.</p>
           <div class="bigscore"><small>CAMPAIGN SCORE</small>${pad(this.score, 7)}${nb ? '<em>NEW BEST</em>' : ''}</div>`,
         buttons: [{ label: 'Main menu', ghost: true, action: () => this.showMenu() },
                   { label: `Begin Tour ${this.tour + 1}`, primary: true, action: () => { this.tour++; this.lives = Math.min(LIVES + 1, this.lives + 1); this.loadStage(0); } }]

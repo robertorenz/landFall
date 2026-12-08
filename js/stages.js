@@ -1,5 +1,5 @@
 /* ============================================================
-   LANDFALL — the campaign: five 3D stages
+   LANDFALL — the campaign, part one: base stage and stages 1, 2, 4, 5, 8
    ============================================================ */
 import * as THREE from 'three';
 import { rand, randi, clamp, lerp, damp, dampAngle, angDiff, smooth, fbm, pick, segSphere, V3, Input, Sfx } from './core.js';
@@ -73,8 +73,10 @@ class Stage {
   }
   kill(e) {
     e.alive = false; this.kills++;
-    this.fx.explosion(e.c.clone(), e.boom ?? 1.2);
-    Sfx.boom(Sfx.att(e.c.distanceTo(this.W.camera.position), 200));
+    if (e.boom !== 0) {
+      this.fx.explosion(e.c.clone(), e.boom ?? 1.2);
+      Sfx.boom(Sfx.att(e.c.distanceTo(this.W.camera.position), 200));
+    }
     if (e.pts) this.score(e.pts, e.c);
     if (e.onKill) e.onKill(e);
     else if (e.obj) { e.obj.visible = false; }
@@ -1660,3 +1662,4 @@ export class Attract extends Stage {
 }
 
 export const STAGES = [StraitRun, SkyShield, Broadside, Landfall, Extraction];
+export { Stage, fwd, rightOf, yawTo, ballistic };
