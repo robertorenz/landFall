@@ -52,6 +52,7 @@ export const Input = {
   pressed: new Set(),
   mouse: { x: 0, y: 0, down: false, right: false, inside: false },
   aim: { x: 0, y: 0 },          // virtual aim stick, -1..1
+  look: { x: 0, y: 0 },         // mouse motion this frame, in view widths/heights x2 (for turrets that turn without limit)
   wheel: 0,
   el: null,
   lockPref: localStorage.getItem('lf_mouselock') !== '0',   // capture the mouse during play
@@ -73,6 +74,7 @@ export const Input = {
     addEventListener('blur', () => { this.keys.clear(); this.mouse.down = this.mouse.right = false; });
     el.addEventListener('mousemove', e => {
       const r = el.getBoundingClientRect();
+      this.look.x += e.movementX * 2 / r.width; this.look.y -= e.movementY * 2 / r.height;
       if (this.locked) {
         // captured: move a virtual cursor by the relative motion, held inside the view
         this.mouse.x = clamp(this.mouse.x + e.movementX * 2 / r.width, -1, 1);
@@ -114,7 +116,7 @@ export const Input = {
     if (this.keys.has('ArrowDown')) this.aim.y -= s;
     this.aim.x = clamp(this.aim.x, -1, 1); this.aim.y = clamp(this.aim.y, -1, 1);
   },
-  endFrame() { this.pressed.clear(); this.wheel = 0; }
+  endFrame() { this.pressed.clear(); this.wheel = 0; this.look.x = this.look.y = 0; }
 };
 
 /* ------------------------------------------------------------

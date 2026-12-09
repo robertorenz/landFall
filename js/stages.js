@@ -417,7 +417,7 @@ export class SkyShield extends Stage {
     add('destroyer', -150, -170); add('cruiser', 160, -70); add('transport', 90, 170); add('destroyer', -120, 190); add('transport', -200, 40);
     const dy = this.carrier.obj.userData.deckY;
     this.mount = V3(-12, dy + 2.6, -58);
-    this.yaw = 0; this.pitch = 0.25;
+    this.yaw = this.yawT = 0; this.pitch = this.pitchT = 0.25;
     this.heat = 0; this.overheat = false; this.fireCD = 0; this.flakCD = 0; this.side = 1;
     this.focus.set(0, 10, 0); this.previewR = 230; this.previewH = 70;
     // view-model gun
@@ -490,9 +490,15 @@ export class SkyShield extends Stage {
       s.obj.rotation.z = Math.sin(this.t * 0.6 + s.c.x) * 0.012;
     }
     // aim
-    Input.nudgeAim(dt);
-    const yawT = -Input.aim.x * 1.9, pitchT = 0.06 + (Input.aim.y + 1) / 2 * 1.05;
-    this.yaw = damp(this.yaw, yawT, 9, dt); this.pitch = damp(this.pitch, pitchT, 9, dt);
+    // the mount turns with mouse motion (no edge to hit), so it can follow a plane all the way round
+    let tx = Input.look.x, ty = Input.look.y;
+    if (Input.down('ArrowLeft')) tx -= 1.3 * dt;
+    if (Input.down('ArrowRight')) tx += 1.3 * dt;
+    if (Input.down('ArrowUp')) ty += 1.3 * dt;
+    if (Input.down('ArrowDown')) ty -= 1.3 * dt;
+    this.yawT -= tx * 1.9;
+    this.pitchT = clamp(this.pitchT + ty * 0.525, 0.06, 1.11);
+    this.yaw = damp(this.yaw, this.yawT, 14, dt); this.pitch = damp(this.pitch, this.pitchT, 14, dt);
     cam.position.copy(this.mount); cam.position.y += this.carrier.obj.position.y;
     cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     W.focus.set(cam.position.x, 0, cam.position.z - 60);
