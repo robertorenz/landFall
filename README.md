@@ -66,6 +66,18 @@ Clear all ten stages to start the next **Tour of Duty**. Each tour has more enem
 
 Esc or P pauses, and M toggles sound. Difficulty can be Recruit, Regular or Veteran.
 
+**Mouse lock.** During play the game captures the mouse so the pointer can't drift onto another monitor. Esc releases it and pauses. Resume or click the view to capture it again. The **MOUSE LOCK** button in the corner turns this off.
+
+### Testing stages
+
+Add these to the URL to try any stage without clearing the ones before it. Your saved progress isn't changed.
+
+| URL | Effect |
+|---|---|
+| `index.html?test` | Every stage is open in **Select Stage** |
+| `index.html?stage=7` | Goes straight to stage 7's briefing |
+| Shift+N (test mode) | Clears the current stage at once |
+
 ## Features
 
 - Real-time 3D with Three.js r160: shadow-mapped sun, gradient sky dome with sun glow, ACES tone mapping and fog

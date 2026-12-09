@@ -24,6 +24,11 @@ class Game {
     this.score = 0; this.tour = 1; this.lives = LIVES; this.stageIdx = 0;
     this.best = +localStorage.getItem('lf_best') || 0;
     this.unlocked = +localStorage.getItem('lf_unlocked') || 0;
+    // test mode: ?test unlocks every stage in Stage Select (saved progress is untouched),
+    // ?stage=N goes straight to stage N's briefing, and Shift+N clears the current stage
+    const qs = new URLSearchParams(location.search);
+    this.testMode = qs.has('test') || qs.has('stage');
+    this.directStage = clamp((parseInt(qs.get('stage'), 10) || 0) - 1, -1, STAGES.length - 1);
     this.diff = localStorage.getItem('lf_diff') || 'regular';
     this.endT = 0;
     this.markEls = [];
@@ -32,6 +37,7 @@ class Game {
     this.resize();
     addEventListener('resize', () => this.resize());
     this.showMenu();
+    if (this.directStage >= 0) this.newCampaign(this.directStage);
     this.last = performance.now();
     requestAnimationFrame(t => this.frame(t));
   }
@@ -54,16 +60,30 @@ class Game {
     });
     $('sndBtn').onclick = () => { Sfx.ensure(); Sfx.setMuted(!Sfx.muted); this.refreshSound(); };
     $('pauseBtn').onclick = () => { if (this.state === 'play') this.pause(); };
-    this.refreshSound();
+    $('lockBtn').onclick = () => {
+      Input.lockPref = !Input.lockPref; localStorage.setItem('lf_mouselock', Input.lockPref ? '1' : '0');
+      if (!Input.lockPref) Input.unlock();
+      this.refreshLock();
+    };
+    this.refreshSound(); this.refreshLock();
+    // clicking the view during play re-captures the mouse (browsers refuse a capture right after Esc)
+    this.canvas.addEventListener('mousedown', () => { if (this.state === 'play') Input.lock(); });
+    // losing the capture (Esc, Alt+Tab) during play pauses the game
+    document.addEventListener('pointerlockchange', () => {
+      if (!Input.locked && this.state === 'play') { this.lockLostAt = performance.now(); this.pause(); }
+    });
     addEventListener('keydown', e => {
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (this.state === 'play') this.pause();
-        else if (this.state === 'paused') this.resume();
+        // the same Esc that released the mouse must not also resume
+        else if (this.state === 'paused' && performance.now() - (this.lockLostAt || 0) > 400) this.resume();
       }
+      if (this.testMode && e.code === 'KeyN' && e.shiftKey && this.state === 'play') this.stageCleared();
       if (e.code === 'KeyM') { Sfx.ensure(); Sfx.setMuted(!Sfx.muted); this.refreshSound(); }
     });
     addEventListener('blur', () => { if (this.state === 'play') this.pause(); });
   }
+  refreshLock() { $('lockBtn').textContent = Input.lockPref ? 'MOUSE LOCK ON' : 'MOUSE LOCK OFF'; $('lockBtn').classList.toggle('off', !Input.lockPref); }
   refreshSound() { $('sndBtn').textContent = Sfx.muted ? 'SOUND OFF' : 'SOUND ON'; $('sndBtn').classList.toggle('off', Sfx.muted); }
   resize() {
     const r = this.canvas.parentElement.getBoundingClientRect();
@@ -73,6 +93,7 @@ class Game {
 
   /* ---------------- modal system ---------------- */
   modal({ kicker = '', title = '', body = '', buttons = [], wide = false }) {
+    Input.unlock();   // every dialog needs the real cursor
     const m = $('modal');
     m.querySelector('.kicker').textContent = kicker;
     m.querySelector('h2').textContent = title;
@@ -100,6 +121,7 @@ class Game {
     this.stage = new Attract(this);
     this.world.setAtmosphere(Attract.meta.atmos);
     this.stage.build();
+    Input.unlock();
     $('hud').hidden = true; $('title').hidden = false;
     this.canvas.classList.remove('nocursor');
     Sfx.setEngine(30, 0);
@@ -108,10 +130,11 @@ class Game {
   refreshMenu() {
     $('bestScore').textContent = pad(this.best, 7);
     document.querySelectorAll('#diffSeg button').forEach(b => b.classList.toggle('on', b.dataset.d === this.diff));
+    $('testBadge').hidden = !this.testMode;
   }
   stageSelect() {
     const rows = STAGES.map((S, i) => {
-      const lock = i > this.unlocked;
+      const lock = !this.testMode && i > this.unlocked;
       return `<button class="stage-row${lock ? ' locked' : ''}" data-i="${i}" ${lock ? 'disabled' : ''}>
         <span class="num">${String(i + 1).padStart(2, '0')}</span>
         <span class="nm"><b>${S.meta.code}</b><small>${S.meta.name}</small></span>
@@ -119,7 +142,7 @@ class Game {
     }).join('');
     this.modal({
       kicker: 'OPERATIONS MAP', title: 'Select Stage', wide: true,
-      body: `<p class="muted">Clear a stage in the campaign to unlock it here. Stage select runs score from zero, with ${LIVES} lives.</p><div class="stage-list">${rows}</div>`,
+      body: `<p class="muted">${this.testMode ? '<b>Test mode:</b> every stage is open, and Shift+N clears the stage you are playing.' : 'Clear a stage in the campaign to unlock it here.'} Stage select runs score from zero, with ${LIVES} lives.</p><div class="stage-list">${rows}</div>`,
       buttons: [{ label: 'Back', ghost: true }]
     });
     document.querySelectorAll('.stage-row:not(.locked)').forEach(b => b.onclick = () => { Sfx.click(); this.closeModal(); this.newCampaign(+b.dataset.i); });
@@ -172,6 +195,7 @@ class Game {
     $('hHealthL').textContent = STAGES[this.stageIdx].meta.health;
     this.banner(STAGES[this.stageIdx].meta.code, STAGES[this.stageIdx].meta.name);
     Input.keys.clear(); Input.mouse.down = false;
+    Input.lock();
   }
   pause() {
     this.state = 'paused';
@@ -193,7 +217,7 @@ class Game {
       buttons: [{ label: 'Keep fighting', ghost: true, action: () => this.resume() }, { label: 'Quit to menu', primary: true, action: () => { this.saveBest(); this.showMenu(); } }]
     });
   }
-  resume() { this.closeModal(); this.state = 'play'; Input.keys.clear(); Input.mouse.down = false; }
+  resume() { this.closeModal(); this.state = 'play'; Input.keys.clear(); Input.mouse.down = false; Input.lock(); }
 
   saveBest() {
     if (this.score > this.best) { this.best = this.score; localStorage.setItem('lf_best', this.best); return true; }

@@ -72,6 +72,8 @@ button { font: inherit; color: inherit; }
 .seg button.on { background: var(--sand); color: var(--night); font-weight: 600; }
 .best { font-family: var(--mono); font-size: 12px; letter-spacing: 0.2em; color: var(--muted); }
 .best b { color: var(--amber); font-size: 18px; margin-left: 8px; letter-spacing: 0.1em; }
+.test-badge { font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; color: var(--amber); border: 1px solid var(--amber); padding: 5px 10px; }
+.test-badge[hidden] { display: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 
 /* ---------- HUD ---------- */

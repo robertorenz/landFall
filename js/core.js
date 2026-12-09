@@ -53,7 +53,17 @@ export const Input = {
   mouse: { x: 0, y: 0, down: false, right: false, inside: false },
   aim: { x: 0, y: 0 },          // virtual aim stick, -1..1
   wheel: 0,
+  el: null,
+  lockPref: localStorage.getItem('lf_mouselock') !== '0',   // capture the mouse during play
+  get locked() { return !!this.el && document.pointerLockElement === this.el; },
+  /* capture the pointer so it cannot drift onto another monitor; must run from a click or key press */
+  lock() {
+    if (!this.lockPref || !this.el || this.locked || !this.el.requestPointerLock) return;
+    try { const p = this.el.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* retried on next canvas click */ }
+  },
+  unlock() { if (this.locked) document.exitPointerLock(); },
   init(el) {
+    this.el = el;
     addEventListener('keydown', e => {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
@@ -63,12 +73,18 @@ export const Input = {
     addEventListener('blur', () => { this.keys.clear(); this.mouse.down = this.mouse.right = false; });
     el.addEventListener('mousemove', e => {
       const r = el.getBoundingClientRect();
-      this.mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
-      this.mouse.y = -(((e.clientY - r.top) / r.height) * 2 - 1);
+      if (this.locked) {
+        // captured: move a virtual cursor by the relative motion, held inside the view
+        this.mouse.x = clamp(this.mouse.x + e.movementX * 2 / r.width, -1, 1);
+        this.mouse.y = clamp(this.mouse.y - e.movementY * 2 / r.height, -1, 1);
+      } else {
+        this.mouse.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+        this.mouse.y = -(((e.clientY - r.top) / r.height) * 2 - 1);
+      }
       this.aim.x = this.mouse.x; this.aim.y = this.mouse.y;
       this.mouse.inside = true;
     });
-    el.addEventListener('mouseleave', () => { this.mouse.inside = false; });
+    el.addEventListener('mouseleave', () => { if (!this.locked) this.mouse.inside = false; });
     el.addEventListener('mousedown', e => {
       if (e.button === 0) this.mouse.down = true;
       if (e.button === 2) this.mouse.right = true;
