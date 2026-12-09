@@ -124,8 +124,8 @@ function straitH(x, z) {
 export class StraitRun extends Stage {
   static meta = {
     code: 'STRAIT RUN', name: 'The Narrows',
-    brief: 'The only way into the bay is a fortified channel between the cliffs. Take the fast attack craft through it. Expect drifting mines, patrol boats, cliff batteries and torpedo spreads. Reach the harbor mouth to clear the way for the fleet.',
-    controls: [['W / S', 'Throttle'], ['A / D', 'Steer'], ['Mouse', 'Traverse the bow gun'], ['Space / Click', 'Fire']],
+    brief: 'The only way into the bay is a fortified channel between the cliffs. Take the fast attack craft through it. Expect drifting mines, patrol boats and cliff batteries. Torpedo tubes hidden in the coves fire salvos across the channel, aimed where you will be: watch for the wakes, then speed up, slow down or turn to slip through. Reach the harbor mouth to clear the way for the fleet.',
+    controls: [['W / S', 'Throttle'], ['A / D', 'Steer'], ['Mouse', 'Traverse the bow gun'], ['Space / Click', 'Fire'], ['Torpedo wakes', 'change speed or turn to dodge']],
     health: 'HULL', atmos: {
       top: 0x2E5C86, horizon: 0xC4D3D8, water: 0x1D5466, sunDir: V3(0.5, 0.35, -0.8), sunCol: 0xFFDDB0,
       fogNear: 120, fogFar: 900, waves: 0.55, hemiGround: 0x3E4A36
@@ -172,8 +172,7 @@ export class StraitRun extends Stage {
       const hw = chanHW(z) * 0.75;
       if (r < 0.42) this.spawnMine(chanX(z) + rand(-hw, hw), z);
       else if (r < 0.60 + k * 0.08) this.spawnPatrol(z);
-      else if (r < 0.78) this.spawnBattery(z);
-      else this.ents.push({ type: 'torpSpawn', z, alive: true, hittable: false, c: V3(chanX(z), 0, z) });
+      else this.spawnBattery(z);
       if (Math.random() < 0.35) this.spawnMine(chanX(z - 20) + rand(-hw, hw), z - 20);
     }
     // supply buoys
@@ -181,7 +180,43 @@ export class StraitRun extends Stage {
       const cr = this.add(Models.crate());
       this.ents.push({ type: 'crate', obj: cr, alive: true, hittable: false, c: V3(chanX(z) + rand(-20, 20), 0, z), r: 4 });
     }
+    // torpedo zones: tubes in the coves fire salvos across the channel
     this.torps = [];
+    [[-380, -1], [-800, 1], [-1180, -1], [-1520, 1], [-1860, -1]].forEach(([z, side], i) => {
+      this.spawnTube(z, side);
+      if (i >= 2 && Math.random() < 0.35 + 0.3 * (C - 1)) this.spawnTube(z - 45, -side); // later zones: a crossfire
+    });
+  }
+  spawnTube(z, side) {
+    const x = chanX(z) + side * (chanHW(z) + 9);
+    const o = this.add(Models.bunker());
+    o.scale.setScalar(0.75);
+    o.position.set(x, Math.max(straitH(x, z), -0.4) - 0.8, z);
+    o.rotation.y = yawTo(-side, 0);
+    const e = { type: 'tube', obj: o, hp: 7, r: 6, alive: true, hittable: true, c: V3(x, 1.5, z), side, fireT: rand(0.6, 1.4), warned: false, pts: 350, boom: 1.8 };
+    e.onKill = en => { this.fx.burn(en.obj, 12, 2, true, V3(0, 3, 0)); en.obj.children.forEach(ch => ch.material = mat(0x3A3834)); };
+    this.ents.push(e);
+  }
+  /* a spread of torpedoes from a tube, led onto where the boat will be */
+  fireTubes(e) {
+    const P = this.pos, Vp = fwd(this.yaw).multiplyScalar(this.speed);
+    const z0 = e.c.z, from = V3(chanX(z0) + e.side * chanHW(z0) * 0.96, 0, z0);
+    const TS = 30 * (0.9 + 0.1 * this.D.aggr);
+    let t = 2;
+    for (let k = 0; k < 4; k++) t = P.clone().addScaledVector(Vp, t).setY(0).distanceTo(from) / TS;
+    const aim = P.clone().addScaledVector(Vp, t * rand(0.85, 1.1)).setY(0);
+    const along = this.speed > 1 ? Vp.clone().setY(0).normalize() : V3(0, 0, -1);
+    const n = 2 + (Math.random() < 0.5 * this.D.count ? 1 : 0) + (Math.random() < 0.2 * this.D.count ? 1 : 0);
+    const gap = 17;
+    for (let i = 0; i < n; i++) {
+      const tgt = aim.clone().addScaledVector(along, (i - (n - 1) / 2) * gap);
+      const dir = tgt.sub(from).setY(0).normalize();
+      const o = this.add(Models.torpedo());
+      o.rotation.y = yawTo(dir.x, dir.z);
+      this.torps.push({ obj: o, alive: true, c: from.clone().addScaledVector(along, (i - (n - 1) / 2) * 4), dir, v: TS, life: 0 });
+    }
+    this.fx.splash(from.clone().setY(0.2), 1.6);
+    Sfx.splash(Sfx.att(from.distanceTo(this.playerC), 120));
   }
   spawnMine(x, z) {
     const m = this.add(Models.mine());
@@ -321,33 +356,43 @@ export class StraitRun extends Stage {
           }
           break;
         }
-        case 'torpSpawn': {
-          if (e.alive && dz < 330 && dz > 0) {
-            e.alive = false;
-            const n = 1 + (Math.random() < 0.4 * this.D.count ? 1 : 0) + (Math.random() < 0.25 * this.D.count ? 1 : 0);
-            for (let i = 0; i < n; i++) {
-              const o = this.add(Models.torpedo());
-              const sx = chanX(e.z) + (i - (n - 1) / 2) * 16;
-              const tdir = V3(P.x - sx + (i - (n - 1) / 2) * 8, 0, P.z - e.z).normalize();
-              const torp = { type: 'torp', obj: o, hp: 1, r: 2.2, alive: true, hittable: true, c: V3(sx, -0.4, e.z), dir: tdir, pts: 75, boom: 1 };
-              torp.onKill = tt => { tt.obj.visible = false; };
-              o.rotation.y = yawTo(tdir.x, tdir.z);
-              this.torps.push(torp); this.ents.push(torp);
+        case 'tube': {
+          if (!e.alive || this.over) break;
+          if (dz < 330 && dz > 20) {
+            e.fireT -= dt * this.D.aggr;
+            if (!e.warned && e.fireT < 1.3) {
+              e.warned = true; Sfx.alarm();
+              this.g.toast(`TORPEDO TUBES · ${e.side < 0 ? 'PORT' : 'STARBOARD'}`);
             }
-            Sfx.alarm(); this.g.toast('TORPEDOES IN THE WATER');
+            if (e.fireT <= 0) { this.fireTubes(e); e.fireT = rand(4.2, 5.8); e.warned = false; }
           }
           break;
         }
       }
     }
+    // torpedoes run just under the surface: only the wake shows, and they cannot be shot
+    const bowP = P.clone().addScaledVector(F, 7).setY(0), sternP = P.clone().addScaledVector(F, -7).setY(0);
+    this.torpNear = false;
     for (const tp of this.torps) {
       if (!tp.alive) continue;
-      tp.c.addScaledVector(tp.dir, 34 * dt);
-      tp.obj.position.copy(tp.c);
-      if (Math.random() < 0.8) fx.wake(tp.c.clone().setY(Ocean.height(tp.c.x, tp.c.z)), 0.6);
-      if (straitH(tp.c.x, tp.c.z) > -1) { this.kill(tp); continue; }
-      if (!this.over && tp.c.distanceTo(this.playerC) < 5) { this.kill(tp); this.damage(25, tp.c); }
-      if (tp.c.z > P.z + 120) { tp.alive = false; tp.obj.visible = false; }
+      tp.life += dt;
+      tp.c.addScaledVector(tp.dir, tp.v * dt);
+      const sea = Ocean.height(tp.c.x, tp.c.z);
+      tp.obj.position.set(tp.c.x, sea - 1.1, tp.c.z);
+      if (Math.random() < 0.9) fx.wake(tp.c.clone().setY(sea + 0.05), 0.55);
+      const flat = tp.c.clone().setY(0);
+      if (!this.over && segSphere(sternP, bowP, flat, 2.4)) {
+        tp.alive = false; tp.obj.visible = false;
+        fx.explosion(flat.clone().setY(sea + 0.5), 1.4, { noDebris: true }); fx.splash(flat.clone().setY(sea), 2.2);
+        Sfx.boom(); this.damage(28, flat);
+        continue;
+      }
+      if (straitH(tp.c.x, tp.c.z) > -2 || tp.life > 14) {
+        tp.alive = false; tp.obj.visible = false;
+        fx.splash(flat.clone().setY(sea), 1.4); Sfx.splash(Sfx.att(flat.distanceTo(this.playerC), 120));
+        continue;
+      }
+      if (flat.distanceTo(P) < 140) this.torpNear = true;
     }
 
     // finish line
@@ -385,7 +430,10 @@ export class StraitRun extends Stage {
       progress: prog, progressLabel: `${Math.round((1 - prog) * this.LEN)} m to go`,
       stats: [['SPEED', `${Math.round(this.speed * 1.94)} kn`], ['THROTTLE', `${Math.round(this.throttle * 100)}%`]],
       heading: this.yaw,
-      blips: this.ents.filter(e => e.alive && e.hittable).map(e => ({ x: e.c.x, z: e.c.z, c: e.type === 'mine' ? '#FFC857' : '#E4572E' })),
+      blips: this.ents.filter(e => e.alive && e.hittable).map(e => ({ x: e.c.x, z: e.c.z, c: e.type === 'mine' ? '#FFC857' : '#E4572E' }))
+        .concat(this.blipsFrom(this.torps, '#EDE6D2')),
+      marks: this.torps.filter(t => t.alive && t.c.distanceTo(this.pos) < 220).map(t => ({ pos: t.c.clone().setY(0.5), kind: 'warn', label: 'TORPEDO' })),
+      warn: this.torpNear && !this.over ? 'TORPEDO WAKES · CHANGE SPEED' : null,
       radarRange: 400, cross: 'none'
     };
   }
