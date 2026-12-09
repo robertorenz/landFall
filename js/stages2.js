@@ -50,8 +50,8 @@ const DEPTHS = [15, 30, 45, 60];
 export class DeepWater extends Stage {
   static meta = {
     code: 'DEEP WATER', name: 'Submarine Hunt',
-    brief: 'A submarine pack is stalking the convoy lanes. Take the destroyer out and hunt them. Sonar pings show each contact and its depth. Set your depth charges to match (Q / E), then run over the contact and roll them off the stern, or throw them to the sides with the K-guns. When a sub comes up to periscope depth to fire, its torpedo wakes give it away: turn into them or away. The deck gun can hit a raised periscope.',
-    controls: [['W / S', 'Engine telegraph'], ['A / D', 'Rudder'], ['Q / E', 'Charge depth'], ['Space', 'Roll stern charges'], ['Right click / F', 'K-guns, both sides'], ['Mouse + Click', 'Deck gun']],
+    brief: 'A submarine pack is stalking the convoy lanes. Take the destroyer out and hunt them. Sonar pings show each contact and its depth. Once sonar has a contact, right click (or T) fires a homing torpedo at the contact nearest your aim: it locks on and runs the sub down by itself. Depth charges still work too: set them to the contact depth (Q / E), then run over it and roll them off the stern, or throw them to the sides with the K-guns. When a sub comes up to periscope depth to fire, its torpedo wakes give it away: turn into them or away. The deck gun can hit a raised periscope.',
+    controls: [['W / S', 'Engine telegraph'], ['A / D', 'Rudder'], ['Q / E', 'Charge depth'], ['Right click / T', 'Homing torpedo at a contact'], ['Space', 'Roll stern charges'], ['F', 'K-guns, both sides'], ['Mouse + Click', 'Deck gun']],
     health: 'HULL', atmos: {
       top: 0x3E5F7A, horizon: 0xB9C6CC, water: 0x285F72, sunDir: V3(-0.5, 0.5, 0.55), sunCol: 0xF2E6CF, sunI: 2.1,
       fogNear: 260, fogFar: 1800, waves: 1.5, hemiI: 0.9
@@ -60,7 +60,7 @@ export class DeepWater extends Stage {
   build() {
     this.ship = this.add(Models.ship('destroyer'));
     this.pos = V3(0, 0, 0); this.yaw = 0; this.speed = 8; this.tele = 3; this.depthI = 1;
-    this.subs = []; this.charges = []; this.torps = [];
+    this.subs = []; this.charges = []; this.torps = []; this.fish = []; this.fishCD = 0; this.lock = null;
     this.need = Math.round(4 * this.D.count + 0.3); this.spawned = 0; this.sunk = 0;
     this.spawnT = 3; this.pingT = 2; this.rackCD = 0; this.kCD = 0; this.gunCD = 0; this.firstContact = false;
     this.decor = [];
@@ -189,7 +189,50 @@ export class DeepWater extends Stage {
       this.dropCharge(p, V3(F.x * this.speed * 0.2, -8, F.z * this.speed * 0.2), true);
       fx.splash(p, 0.4); Sfx.splash(0.6);
     }
-    if (on && Input.alt && this.kCD <= 0) {
+    // homing torpedo: locks on the known contact nearest the aim point
+    this.fishCD -= dt;
+    this.lock = null;
+    let bestD = 1e9;
+    for (const e of this.subs) {
+      if (!e.alive || !e.known) continue;
+      const ref = this.aim || this.pos;
+      const d = Math.hypot(e.known.x - ref.x, e.known.z - ref.z);
+      if (e.c.distanceTo(this.pos) < 750 && d < bestD) { bestD = d; this.lock = e; }
+    }
+    if (on && (Input.mouse.right || Input.down('KeyT')) && this.fishCD <= 0) {
+      if (this.lock) {
+        this.fishCD = 4.5;
+        const side = Math.sign(R.dot(V3(this.lock.c.x - this.pos.x, 0, this.lock.c.z - this.pos.z))) || 1;
+        const p = this.pos.clone().addScaledVector(F, -4).addScaledVector(R, side * 5); p.y = 0.5;
+        const o = this.add(Models.torpedo());
+        this.fish.push({ obj: o, pos: p, yaw: this.yaw + side * 0.9, tgt: this.lock, life: 30, armT: 0.8 });
+        fx.splash(p, 0.8); Sfx.splash(0.7); Sfx.tone(520, 0.3, 'square', 0.04, -200);
+        this.g.toast('TORPEDO AWAY — HOMING');
+      } else if (Input.mouse.right || Input.hit('KeyT')) {
+        this.fishCD = 0.8;
+        this.g.toast('NO CONTACT — WAIT FOR A SONAR PING');
+      }
+    }
+    for (let i = this.fish.length - 1; i >= 0; i--) {
+      const t = this.fish[i], tg = t.tgt;
+      t.life -= dt; t.armT -= dt;
+      if (tg && tg.alive) {
+        const want = yawTo(tg.c.x - t.pos.x, tg.c.z - t.pos.z);
+        t.yaw = dampAngle(t.yaw, want, t.armT > 0 ? 0.4 : 1.6, dt);
+        t.pos.y = moveToward(t.pos.y, Math.max(tg.c.y, -60), 9 * dt);
+      }
+      t.pos.addScaledVector(fwd(t.yaw), 28 * dt);
+      t.obj.position.copy(t.pos); t.obj.rotation.set(0, t.yaw, 0);
+      if (t.pos.y > -14 && Math.random() < 0.7) fx.wake(t.pos.clone().setY(0.3), 0.6);
+      if (tg && tg.alive && t.armT <= 0 && t.pos.distanceTo(tg.c) < 10) {
+        const S = V3(t.pos.x, 0, t.pos.z);
+        fx.splash(S, 3); this.W.shakeFrom(S, 1.2); Sfx.bigBoom(Sfx.att(S.distanceTo(cam.position), 160));
+        this.hurtSub(tg, 2, S);
+        W.root.remove(t.obj); this.fish.splice(i, 1); continue;
+      }
+      if (t.life <= 0 || !tg || !tg.alive) { W.root.remove(t.obj); this.fish.splice(i, 1); }
+    }
+    if (on && Input.down('KeyF') && this.kCD <= 0) {
       this.kCD = 4;
       for (const s of [-1, 1]) {
         const p = this.pos.clone().addScaledVector(F, -12).addScaledVector(R, s * 4); p.y = 4;
@@ -302,14 +345,16 @@ export class DeepWater extends Stage {
   hud() {
     const marks = [];
     if (this.aim) marks.push({ pos: this.aim, kind: 'aim' });
-    for (const e of this.subs) if (e.alive && e.known) marks.push({ pos: V3(e.known.x, 2, e.known.z), kind: 'target', label: e.known.y > -12 ? 'PERISCOPE' : `SUB · ${Math.round(-e.known.y)} m` });
+    for (const e of this.subs) if (e.alive && e.known) marks.push({ pos: V3(e.known.x, 2, e.known.z), kind: e === this.lock ? 'lead' : 'target', label: (e === this.lock ? 'LOCK · ' : '') + (e.known.y > -12 ? 'PERISCOPE' : `SUB · ${Math.round(-e.known.y)} m`) });
     let near = 1e9;
     for (const t of this.torps) { marks.push({ pos: t.pos.clone().setY(1), kind: 'warn', label: 'TORP' }); near = Math.min(near, t.pos.distanceTo(this.pos)); }
     return {
       objective: 'Hunt down the submarine pack',
       progress: this.sunk / this.need, progressLabel: `${this.sunk} / ${this.need} sunk`,
-      stats: [['ENGINE', TELE[this.tele]], ['SPEED', `${Math.round(Math.abs(this.speed) * 1.94)} kn`], ['CHARGE DEPTH', `${DEPTHS[this.depthI]} m`], ['SONAR', this.subs.some(e => e.alive && e.known) ? 'CONTACT' : 'searching']],
-      meter: { label: this.kCD > 0 ? 'K-GUNS RELOADING' : 'K-GUNS READY', value: 1 - clamp(this.kCD / 4, 0, 1), good: this.kCD <= 0 },
+      stats: [['ENGINE', TELE[this.tele]], ['SPEED', `${Math.round(Math.abs(this.speed) * 1.94)} kn`], ['CHARGE DEPTH', `${DEPTHS[this.depthI]} m`], ['SONAR', this.subs.some(e => e.alive && e.known) ? 'CONTACT' : 'searching'], ['K-GUNS', this.kCD > 0 ? 'reloading' : 'ready']],
+      meter: this.fishCD > 0
+        ? { label: 'TORPEDO RELOADING', value: 1 - clamp(this.fishCD / 4.5, 0, 1) }
+        : { label: this.lock ? 'TORPEDO READY · LOCKED' : 'TORPEDO READY · NO CONTACT', value: 1, good: !!this.lock },
       heading: this.yaw,
       blips: [...this.subs.filter(e => e.alive && e.known).map(e => ({ x: e.known.x, z: e.known.z, c: '#E4572E', big: true })),
               ...this.torps.map(t => ({ x: t.pos.x, z: t.pos.z, c: '#FFC857' }))],

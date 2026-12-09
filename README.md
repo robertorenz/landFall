@@ -23,7 +23,7 @@ ES modules need a server. Opening the file straight from disk (`file://`) won't 
 |---|-------|-------------|
 | 1 | **Strait Run** | Third-person fast attack craft. Run a 2 km fortified channel between the cliffs with drifting mines, patrol boats, cliff batteries, and torpedo tubes in the coves that fire salvos across the channel at where you will be. Watch the wakes, then speed up, slow down or turn to slip through, or shoot the tube to silence it. Floating supply crates patch the hull. |
 | 2 | **Sky Shield** | First-person twin AA mount on a carrier. Four waves of fighters, dive bombers and torpedo planes. The early waves attack from one side, named in the wave banner, and the final strike comes from every quarter. Watch barrel heat, use proximity-fuzed flak, follow the lead markers, and shoot torpedoes in the water. |
-| 3 | **Deep Water** | Destroyer against a submarine pack. Sonar pings mark each contact and its depth. Set the depth charges to match, then roll them off the stern or throw them to the sides with the K-guns. Dodge the torpedo spreads, and use the deck gun on a raised periscope. |
+| 3 | **Deep Water** | Destroyer against a submarine pack. Sonar pings mark each contact and its depth. Right click fires a homing torpedo that locks on the contact nearest your aim and runs it down. Or set the depth charges to match, then roll them off the stern or throw them to the sides with the K-guns. Dodge the torpedo spreads, and use the deck gun on a raised periscope. |
 | 4 | **Broadside** | Long-range gunnery duel. Set bearing and range, and the ring on the sea shows where the salvo will land. Time of flight is long, so lead your targets. Enemy fire brackets you and gets more accurate with each salvo. |
 | 5 | **Landfall** | Tank assault up the beach. Drive with WASD and aim the turret with the mouse. Destroy bunkers, AT guns and infantry, avoid buried mines using the beeping detector, collect repair crates and blow the fortress gate. |
 | 6 | **Covering Fire** | First-person heavy machine gun on a ridge. Your squad bounds from cover to cover across an open field to set charges on the compound wall. Near misses suppress the riflemen, rifle grenades knock out the MG nests, and smoke blocks their line of fire. Order the squad to hold or advance. |
@@ -55,7 +55,7 @@ Clear all ten stages to start the next **Tour of Duty**. Each tour has more enem
 |---|---|
 | Strait Run | W/S throttle · A/D steer · mouse traverses the bow gun · Space/Click fire |
 | Sky Shield | Mouse or arrows aim · Click/Space cannons · Right click/F flak |
-| Deep Water | W/S engine telegraph · A/D rudder · Q/E charge depth · Space stern charges · Right click/F K-guns · Click deck gun |
+| Deep Water | W/S engine telegraph · A/D rudder · Q/E charge depth · Right click/T homing torpedo · Space stern charges · F K-guns · Click deck gun |
 | Broadside | Mouse X or A/D bearing · Mouse Y, W/S or wheel range · Click/Space fire · Right click/F zoom |
 | Landfall | W/S drive · A/D turn · mouse aims turret · Click/Space main gun · Right click/F machine gun |
 | Covering Fire | Mouse aim · Click/Space machine gun · Right click/F rifle grenade · Q smoke · E hold/advance · Shift/wheel zoom |
