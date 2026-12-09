@@ -447,7 +447,7 @@ export class StraitRun extends Stage {
 export class SkyShield extends Stage {
   static meta = {
     code: 'SKY SHIELD', name: 'Air Defense',
-    brief: 'The fleet has cleared the narrows and enemy air power has found it. Man the twin AA mount on the carrier and break four waves of attackers. Watch the barrel heat. Proximity-fuzed flak (right click or F) bursts near aircraft, and lead markers show you where to aim.',
+    brief: 'The fleet has cleared the narrows and enemy air power has found it. Man the twin AA mount on the carrier and break four waves of attackers. The first waves come in from one side, and the banner tells you which. The last strike comes from every quarter. Watch the barrel heat. Proximity-fuzed flak (right click or F) bursts near aircraft, and lead markers show you where to aim.',
     controls: [['Mouse / Arrows', 'Aim the mount'], ['Click / Space', 'Twin cannons'], ['Right click / F', 'Flak burst'], ['Torpedoes', 'can be shot in the water']],
     health: 'FLEET', atmos: {
       top: 0x285A88, horizon: 0xD2DCE0, water: 0x1F5B70, sunDir: V3(-0.3, 0.6, -0.75), sunCol: 0xFFF0D0,
@@ -503,11 +503,19 @@ export class SkyShield extends Stage {
     if (this.waveI >= this.waves.length) { this.score(Math.round(this.health) * 30, this.mount); this.win(); return; }
     this.queue = [...this.waves[this.waveI].list];
     this.spawnT = 3.5;
-    this.g.banner(`WAVE ${this.waveI + 1} / ${this.waves.length}`, this.waves[this.waveI].name);
+    // each early wave comes in from one sector, so it can be met head on; later waves widen,
+    // and the all-out strike comes from every quarter. Harder difficulties and tours widen it too.
+    const half = [0.32, 0.45, 0.7, 1.8][this.waveI] * this.D.count;
+    this.sectorW = Math.min(half, 1.8);
+    this.sectorA = Math.PI + (this.waveI === 0 || this.sectorW >= 1.8 ? 0 : rand(-0.9, 0.9));
+    this.focused = this.sectorW < 1.2;
+    const off = this.sectorA - Math.PI;
+    const from = !this.focused ? 'ALL QUARTERS' : Math.abs(off) < 0.3 ? 'DEAD AHEAD' : `${off > 0 ? 'STARBOARD' : 'PORT'} ${Math.abs(off) > 0.75 ? 'BEAM' : 'BOW'}`;
+    this.g.banner(`WAVE ${this.waveI + 1} / ${this.waves.length}`, `${this.waves[this.waveI].name} · ${from}`);
     Sfx.alarm();
   }
   spawnPlane(type) {
-    const a = rand(-1.8, 1.8) + Math.PI; // mostly ahead (−z)
+    const a = this.sectorA + rand(-this.sectorW, this.sectorW); // ahead is −z
     const d = 1500;
     const alt = type === 'd' ? 320 : type === 't' ? 60 : rand(150, 240);
     const pos = V3(Math.sin(a) * d * -1, alt, Math.cos(a) * d);
@@ -516,7 +524,8 @@ export class SkyShield extends Stage {
       type, obj, pos, c: pos, dir: V3().sub(pos).setY(0).normalize(), alive: true, hittable: true,
       hp: type === 't' ? 7 : type === 'd' ? 4 : 3, r: type === 't' ? 10 : 7,
       speed: type === 'f' ? 115 : type === 'd' ? 90 : 72, state: 'in', target: this.pickTarget(), fireT: 0, bank: 0, st: 0,
-      pts: type === 't' ? 400 : type === 'd' ? 300 : 200
+      pts: type === 't' ? 400 : type === 'd' ? 300 : 200,
+      home: V3(Math.sin(a) * -1100, 0, Math.cos(a) * 1100)   // where it regroups after a run
     };
     e.onKill = en => { en.alive = false; en.state = 'down'; en.hittable = false; this.fx.burn(en.obj, 8, 2.2, true); };
     this.planes.push(e); this.ents.push(e);
@@ -645,10 +654,17 @@ export class SkyShield extends Stage {
           e.state = 'out'; e.st = 0;
         }
       } else if (e.state === 'out') {
-        const away = e.pos.clone().add(V3(e.dir.x, 0, e.dir.z).normalize().multiplyScalar(400)); away.y = e.type === 't' ? 80 : 280;
-        this.steer(e, away, 1.0, dt);
+        let away;
+        if (this.focused) {
+          // turn back out the way it came, so the next run comes from the same side
+          away = e.home.clone(); away.y = e.type === 't' ? 80 : 280;
+        } else {
+          away = e.pos.clone().add(V3(e.dir.x, 0, e.dir.z).normalize().multiplyScalar(400)); away.y = e.type === 't' ? 80 : 280;
+        }
+        this.steer(e, away, this.focused ? 1.3 : 1.0, dt);
         e.pos.addScaledVector(e.dir, e.speed * dt);
-        if (e.st > 7 || e.pos.length() > 1500) { e.state = 'in'; e.target = this.pickTarget(); }
+        const back = this.focused ? Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) < 350 || e.st > 12 : e.st > 7 || e.pos.length() > 1500;
+        if (back) { e.state = 'in'; e.target = this.pickTarget(); }
       }
       e.pos.y = Math.max(e.pos.y, e.state === 'down' ? -50 : 8);
       e.obj.position.copy(e.pos);
