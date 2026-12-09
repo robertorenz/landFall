@@ -2,6 +2,8 @@
 
 An original 3D, multi-stage amphibious-assault campaign for the browser, built with Three.js. It is inspired by the 1980s home-computer beach-assault games but is a new game, with its own stages, mechanics and look. There is no build step and there are no asset files. Every model is built procedurally from low-poly primitives, and every sound is synthesized with WebAudio.
 
+![LANDFALL title screen](docs/screenshots/00-title.jpg)
+
 ## Play
 
 **Play online:** https://robertorenz.github.io/landFall/
@@ -31,6 +33,21 @@ ES modules need a server. Opening the file straight from disk (`file://`) won't 
 | 10 | **Ravine Duel** | The final confrontation. You and the commander face each other across a gorge on cliffs of three ledges each, throwing knives. Pick a target ledge, wind up and release. Duck under incoming knives or climb out of the way. Knives that meet in the air knock each other away. |
 
 Clear all ten stages to start the next **Tour of Duty**. Each tour has more enemies, and they hit harder and fire faster. You get **3 lives** per campaign, and a failed stage costs one. Retrying a stage resets your score to what it was when that stage started.
+
+## Screenshots
+
+| | |
+|---|---|
+| **1 · Strait Run** | **2 · Sky Shield** |
+| ![1 · Strait Run](docs/screenshots/01-strait-run.jpg) | ![2 · Sky Shield](docs/screenshots/02-sky-shield.jpg) |
+| **3 · Deep Water** | **4 · Broadside** |
+| ![3 · Deep Water](docs/screenshots/03-deep-water.jpg) | ![4 · Broadside](docs/screenshots/04-broadside.jpg) |
+| **5 · Landfall** | **6 · Covering Fire** |
+| ![5 · Landfall](docs/screenshots/05-landfall.jpg) | ![6 · Covering Fire](docs/screenshots/06-covering-fire.jpg) |
+| **7 · Gauntlet** | **8 · Extraction** |
+| ![7 · Gauntlet](docs/screenshots/07-gauntlet.jpg) | ![8 · Extraction](docs/screenshots/08-extraction.jpg) |
+| **9 · Canyon Run** | **10 · Ravine Duel** |
+| ![9 · Canyon Run](docs/screenshots/09-canyon-run.jpg) | ![10 · Ravine Duel](docs/screenshots/10-ravine-duel.jpg) |
 
 ## Controls
 
@@ -70,5 +87,6 @@ js/world.js         renderer, sky, ocean, FX, projectiles, procedural models, te
 js/stages.js        base stage class, stages 1, 2, 4, 5, 8 and the attract-mode scene
 js/stages2.js       stages 3, 6, 7, 9, 10 and the ten-stage running order
 js/main.js          state machine, campaign flow, HUD, radar, modals
+docs/screenshots/   README screenshots of the title screen and every stage
 vendor/             three.module.min.js (MIT, see THREE-LICENSE)
 ```
